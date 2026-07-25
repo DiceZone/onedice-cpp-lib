@@ -1,0 +1,13 @@
+# Local CMake and IDE output
+/build/
+/cmake-build-*/
+/.vs/
+/.vscode/
+*.user
+*.obj
+*.pdb
+*.exe
+*.lib
+*.dll
+*.log
+
