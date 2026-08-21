@@ -30,6 +30,10 @@ struct ParseError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+struct EvalError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
 std::vector<Token> tokenize(const std::string& src) {
     std::string s;
     for (char c : src) if (!std::isspace((unsigned char)c)) s += (char)std::tolower((unsigned char)c);
@@ -129,7 +133,7 @@ struct Parser {
             std::string op = isKw("x") ? "*" : peek().text; ++pos;
             E r = parsePow();
             if (op == "/") {
-                if (r.val == 0) throw ParseError("division by zero");
+                if (r.val == 0) throw EvalError("division by zero");
                 l = num(l.val / r.val, l.detail + "/" + r.detail);
             } else {
                 l = num(l.val * r.val, l.detail + "*" + r.detail);
@@ -199,7 +203,7 @@ struct Parser {
         if (kw == "f" || kw == "df") {
             long long n = implicit ? 4 : A.val;
             if (atomAhead()) parseAtom();  // B is meaningless, consume if present
-            if (n < 1) n = 1; if (n > 1000) throw ParseError("too many dice");
+            if (n < 1) n = 1; if (n > 1000) throw EvalError("too many dice");
             std::vector<long long> t; long long s = 0;
             std::ostringstream d; d << n << "dF[";
             for (long long i = 0; i < n; ++i) {
@@ -218,8 +222,8 @@ struct Parser {
         // kw == "d": AdB, plus optional k/q keep or p/b suffix
         long long faces = atomAhead() ? parseAtom().val : defaultFace;
         long long count = A.val;
-        if (count < 1) count = 1; if (count > 1000) throw ParseError("too many dice");
-        if (faces < 1) throw ParseError("faces must be >= 1");
+        if (count < 1) count = 1; if (count > 1000) throw EvalError("too many dice");
+        if (faces < 1) throw EvalError("faces must be >= 1");
         std::vector<long long> t; long long s = 0;
         for (long long i = 0; i < count; ++i) { long long v = roll(faces); t.push_back(v); s += v; }
         std::ostringstream d; d << count << "d" << faces << "[";
@@ -357,15 +361,25 @@ Result eval(const std::string& expr, int defaultFace, RandomFn rng) {
         if (p.peek().type != Tok::End)
             throw ParseError("unexpected trailing token");
         r.ok = true;
+        r.errorKind = ErrorKind::None;
         r.value = e.val;
         std::string vs = std::to_string(e.val);
         std::string suffix = "=" + vs;
         bool endsWithVal = e.detail.size() >= suffix.size() &&
             e.detail.compare(e.detail.size() - suffix.size(), suffix.size(), suffix) == 0;
         r.detail = (e.detail == vs || endsWithVal) ? e.detail : (e.detail + suffix);
+    } catch (const EvalError& ex) {
+        r.ok = false;
+        r.error = ex.what();
+        r.errorKind = ErrorKind::Evaluation;
+    } catch (const ParseError& ex) {
+        r.ok = false;
+        r.error = ex.what();
+        r.errorKind = ErrorKind::UnsupportedSyntax;
     } catch (const std::exception& ex) {
         r.ok = false;
         r.error = ex.what();
+        r.errorKind = ErrorKind::Evaluation;
     }
     return r;
 }

@@ -21,6 +21,17 @@ auto r = onedice::eval("4d6kh3");       // DND ability score
 if (r.ok) std::cout << r.value << " " << r.detail;
 ```
 
+Evaluation failures are classified so callers can build a safe parser chain:
+
+```cpp
+auto r = onedice::eval(expr);
+if (!r.ok && r.errorKind == onedice::ErrorKind::UnsupportedSyntax) {
+    // It is safe to let another expression engine try the input.
+} else if (!r.ok) {
+    // Evaluation failed (for example division by zero); do not reroll elsewhere.
+}
+```
+
 You can inject your own RNG (e.g. a seeded or session-shared generator):
 
 ```cpp

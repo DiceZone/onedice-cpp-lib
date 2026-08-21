@@ -28,11 +28,18 @@ namespace onedice {
 /// Returns a uniform random integer in [1, faces].
 using RandomFn = std::function<long long(long long faces)>;
 
+enum class ErrorKind {
+    None,
+    UnsupportedSyntax,
+    Evaluation,
+};
+
 struct Result {
     bool        ok    = false;
     long long   value = 0;     // final scalar result
     std::string detail;        // human-readable breakdown
     std::string error;         // non-empty on failure
+    ErrorKind   errorKind = ErrorKind::None;
 };
 
 /// One-shot evaluation. If @p rng is null a default PRNG is used.
