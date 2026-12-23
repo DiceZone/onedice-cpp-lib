@@ -170,9 +170,20 @@ struct Parser {
             long long s = 0; for (auto v : t) s += v;
             return E{s, t, l.detail + kw + std::to_string(b)};
         }
-        // kh/kl/dh/dl — kh & dl keep highest b; kl & dh keep lowest b.
+        // kh/kl keep the b highest/lowest dice; dh/dl drop them and keep the rest.
         std::vector<long long> t = l.tuple;
-        bool highest = (kw == "kh" || kw == "dl");
+        const bool drop = (kw == "dh" || kw == "dl");
+        if (drop) {
+            if (b < 1) throw EvalError(kw + " needs a positive count");
+            // Dropping every die leaves the roll unchanged, as in the reference implementation.
+            const long long size = static_cast<long long>(t.size());
+            const long long rest = b < size ? size - b : size;
+            std::sort(t.begin(), t.end(), [&](long long a, long long c){ return kw == "dl" ? a > c : a < c; });
+            t.resize(static_cast<size_t>(rest));
+            long long sum = 0; for (auto v : t) sum += v;
+            return E{sum, t, l.detail + kw + std::to_string(b)};
+        }
+        bool highest = (kw == "kh");
         std::sort(t.begin(), t.end(), [&](long long a, long long c){ return highest ? a > c : a < c; });
         if (b < 1) b = 1;
         if ((size_t)b > t.size()) b = (long long)t.size();
